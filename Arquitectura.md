@@ -1,3 +1,5 @@
+> Versión visual: [[Diagramas]].
+
 ```
                  ┌──────────────────────────┐      ┌──────────────────────────┐
   Clientes  ───► │  API REST v1  /api/v1/*  │      │  Legacy  /api.php?w=&r=  │ ◄─── Clientes del

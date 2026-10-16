@@ -16,6 +16,7 @@
 - [[Limitaciones conocidas]]
 
 **Desarrollo**
+- [[Diagramas]]
 - [[Arquitectura]]
 - [[Pruebas]]
 - [[Migración desde el API legacy]]

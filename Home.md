@@ -32,6 +32,7 @@ Esta wiki describe **cómo funciona el código actual**: qué expone, qué esper
 
 ## Para quien desarrolla
 
+- **[[Diagramas]]**: arquitectura y proceso de facturación, en SVG.
 - **[[Arquitectura]]**: cómo está organizado el código.
 - **[[Pruebas]]**: suite de tests, paridad golden-master y validación contra los XSD.
 - **[[Migración desde el API legacy]]**: pasar los datos de una instalación vieja.
