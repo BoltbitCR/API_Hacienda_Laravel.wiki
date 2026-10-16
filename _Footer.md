@@ -1,0 +1,1 @@
+Formato de comprobantes **v4.4** · Laravel 12 · PHP 8.4 · [Repositorio](https://github.com/BoltbitCR/API_Hacienda_Laravel) · [Issues](https://github.com/BoltbitCR/API_Hacienda_Laravel/issues) · Licencia AGPL v3
