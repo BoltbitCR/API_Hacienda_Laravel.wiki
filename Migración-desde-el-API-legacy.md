@@ -5,6 +5,7 @@ Si ya tiene una instalación del API original de CRLibre, estos comandos pasan s
 1. Respalde la base de datos legacy.
 2. En el `.env` nuevo, configure la conexión a la base vieja (`LEGACY_DB_*`) y **`LEGACY_CRYPTO_KEY`** con el `cryptoKey` del `.env` viejo. Sin esa clave no se pueden descifrar las credenciales ATV guardadas. Ver [[Configuración]].
 3. Corra `php artisan migrate --seed` en la base nueva.
+4. Si sus clientes van a seguir llamando a `/api.php`, active **`LEGACY_API_ENABLED=true`**: viene apagado. Ver [[API legacy]].
 
 ## Migrar
 

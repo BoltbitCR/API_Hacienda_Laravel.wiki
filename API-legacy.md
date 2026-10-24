@@ -2,6 +2,16 @@ Es una capa de compatibilidad con el [API_Hacienda de CRLibre](https://github.co
 
 > Para integraciones nuevas use la [[API REST v1|Emisión de comprobantes]]: emite en una sola llamada, usa tokens y no depende de la IP.
 
+## Activarlo
+
+Viene **apagado**: mientras no se active, `/api.php` responde **404** a cualquier petición. Para usarlo, agregue al `.env`:
+
+```dotenv
+LEGACY_API_ENABLED=true
+```
+
+y reinicie la aplicación (en Docker, el contenedor: el arranque vuelve a cachear la configuración). La API REST v1 funciona igual con el interruptor encendido o apagado. Ver [[Configuración]].
+
 ## Formato de las peticiones
 
 ```

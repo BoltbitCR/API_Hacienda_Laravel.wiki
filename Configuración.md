@@ -36,6 +36,7 @@ Cada empresa guarda credenciales ATV y certificado **por ambiente**, y lleva con
 
 | Variable | Default | Uso |
 |---|---|---|
+| `LEGACY_API_ENABLED` | `false` | Enciende el endpoint `/api.php`. Apagado responde 404. Ver [[API legacy]]. |
 | `LEGACY_CRYPTO_KEY` | (vacío) | Clave AES-256-CBC del API original (`cryptoKey` del `.env` viejo). Solo hace falta para validar sesiones existentes del legacy y para `legacy:migrate-data`. |
 | `LEGACY_SESSION_LIFETIME` | `3600` | Vida de las sesiones legacy, en segundos. `-1` reproduce un bug del original: la sesión nunca valida. |
 | `LEGACY_VERSION_FILE` | `<raíz>/VERSION` | Archivo que lee `w=version`. |
