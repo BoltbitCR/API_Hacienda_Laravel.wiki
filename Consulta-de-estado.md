@@ -43,6 +43,40 @@ Sirve para comprobantes **que este API no emitió**, por ejemplo la factura de u
 | `502` | No se pudo hablar con Hacienda. |
 | `429` | Más de 60 consultas por minuto. |
 
+## Comprobantes registrados del emisor
+
+`GET /api/v1/hacienda/comprobantes?environment=prod`
+
+Lista **todo lo que Hacienda tiene registrado con la empresa como emisor**, también lo emitido con otro sistema. Sirve para retomar la numeración: los consecutivos que ya existen en Hacienda se rechazan con **-99**.
+
+El API arma el emisor con el `tipo_cedula` y la `cedula` de la empresa: el tipo a 2 dígitos y la cédula rellenada con ceros a 12, por ejemplo `01000702150493`. Hacienda pagina de 50 en 50 y el API recorre todas las páginas.
+
+| Parámetro | Requerido | Notas |
+|---|---|---|
+| `environment` | no | `prod` o `stag`. Sin él, la misma regla que la consulta por clave. |
+
+```json
+{
+  "environment": "prod",
+  "emisor": "01000702150493",
+  "total": 97,
+  "comprobantes": [{ "clave": "506...", "fecha": "2026-10-22T10:00:00-06:00", "...": "..." }]
+}
+```
+
+Cada comprobante viaja tal como lo da Hacienda. El consecutivo está dentro de la clave, en las posiciones 22 a 41 (contando desde 1): sucursal (3), terminal (5), tipo (2) y número (10).
+
+| Status | Cuándo |
+|---|---|
+| `200` | Hacienda respondió todas las páginas. `comprobantes` puede venir vacío. |
+| `422` | La empresa no tiene tipo y número de identificación, no tiene credenciales, o las credenciales no autenticaron. |
+| `502` | Hacienda falló en alguna página o no se pudo hablar con ella. |
+| `429` | Más de 10 consultas por minuto. |
+
+Las confirmaciones del receptor (tipos 05 a 07) **no aparecen** en esta lista: Hacienda no las expone ahí.
+
+La URL de Hacienda se puede cambiar con `HACIENDA_STAG_COMPROBANTES` y `HACIENDA_PROD_COMPROBANTES`.
+
 ## Valores de `ind-estado`
 
 | Valor | Qué significa |

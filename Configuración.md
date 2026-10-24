@@ -10,8 +10,10 @@ Se definen en `config/hacienda.php`.
 | `HACIENDA_TIMEOUT` | `60` | Segundos de espera en las llamadas a Hacienda. |
 | `HACIENDA_STAG_RECEPTION` | `https://api-sandbox.comprobanteselectronicos.go.cr/recepcion/v1/recepcion/` | Recepción del ambiente de pruebas. |
 | `HACIENDA_STAG_IDP` | `https://idp.comprobanteselectronicos.go.cr/auth/realms/rut-stag/protocol/openid-connect/token` | Token del ambiente de pruebas. |
+| `HACIENDA_STAG_COMPROBANTES` | `https://api-sandbox.comprobanteselectronicos.go.cr/recepcion/v1/comprobantes` | Lista de comprobantes del emisor en pruebas ([[Consulta de estado]]). |
 | `HACIENDA_PROD_RECEPTION` | `https://api.comprobanteselectronicos.go.cr/recepcion/v1/recepcion/` | Recepción de producción. |
 | `HACIENDA_PROD_IDP` | `https://idp.comprobanteselectronicos.go.cr/auth/realms/rut/protocol/openid-connect/token` | Token de producción. |
+| `HACIENDA_PROD_COMPROBANTES` | `https://api.comprobanteselectronicos.go.cr/recepcion/v1/comprobantes` | Lista de comprobantes del emisor en producción. |
 | `HACIENDA_ENV` | `stag` | **Hoy no se lee.** Ver [[Limitaciones conocidas]]. El ambiente sale de cada petición o de la empresa. |
 | `HACIENDA_POLICY_URL` / `HACIENDA_POLICY_DIGEST` | | **Hoy no se leen.** La política de firma v4.4 viene fija en el paquete de firma. |
 

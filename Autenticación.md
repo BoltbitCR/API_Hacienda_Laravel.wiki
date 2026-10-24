@@ -75,6 +75,7 @@ Las contraseñas que vienen del API original (MD5) siguen sirviendo. Al primer l
 |---|---|
 | `auth/register`, `auth/login`, `auth/company/login` | 10 por minuto |
 | `POST documents`, `GET hacienda/status` | 60 por minuto |
+| `GET hacienda/comprobantes` | 10 por minuto |
 
 Al pasarse, el API responde `429 Too Many Requests`.
 
