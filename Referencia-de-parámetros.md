@@ -7,13 +7,13 @@ En `POST /api/v1/documents` **no hace falta mandar** estos campos, porque el API
 | Parámetro | De dónde sale |
 |---|---|
 | `clave`, `consecutivo` | Se generan. Ver [Emisión de comprobantes](Emisión-de-comprobantes#consecutivos). |
-| `proveedor_sistemas` | La cédula de la empresa. |
+| `proveedor_sistemas` | `proveedor_sistemas` de la empresa; si está vacío, su cédula. |
 | `emisor_nombre`, `emisor_nombre_comercial`, `emisor_tipo_identif`, `emisor_num_identif` | La empresa. |
 | `emisor_provincia`, `emisor_canton`, `emisor_distrito`, `emisor_barrio`, `emisor_otras_senas` | La empresa. Los códigos se normalizan y el barrio se pasa a su nombre. |
 | `emisor_cod_pais_tel`, `emisor_tel`, `emisor_email` | La empresa. |
 | `cod_moneda`, `tipo_cambio` | `CRC` y el `tipo_cambio` de la empresa. |
 
-Si manda alguno de estos, **el suyo reemplaza el calculado**, salvo `clave` y `consecutivo`, que siempre se calculan. Eso sirve, por ejemplo, para facturar en dólares con `cod_moneda=USD` y `tipo_cambio`.
+Si manda alguno de estos, **el suyo reemplaza el calculado**, salvo `consecutivo` (si lo manda, se usa el suyo) y `clave`, que siempre se calcula (en el `MR` la `clave` es la del comprobante recibido y sí se manda). Eso sirve, por ejemplo, para facturar en dólares con `cod_moneda=USD` y `tipo_cambio`.
 
 En la capa legacy (`w=genXML`) hay que mandar todos.
 
@@ -21,7 +21,7 @@ En la capa legacy (`w=genXML`) hay que mandar todos.
 
 `sí` = requerido · `opc.` = opcional · `—` = ese tipo no lo usa.
 
-> La columna «requerido» es la que **valida la capa legacy**: si falta uno, responde `Falta el parametro requerido: X`. La API REST solo valida `tipo`, `condicion_venta`, `detalles`, `total_ventas`, `total_ventas_neta` y `total_comprobante`. Si falta otro requerido, el XML sale incompleto y Hacienda lo rechaza.
+> La columna «requerido» es la que **valida la capa legacy**: si falta uno, responde `Falta el parametro requerido: X`. La API REST valida `tipo`, `condicion_venta`, `detalles`, `total_ventas`, `total_ventas_neta`, `total_comprobante`, `informacion_referencia` (en NC, ND y REP) y los campos del `MR`. Si falta otro requerido, el XML sale incompleto y Hacienda lo rechaza.
 
 | Parámetro | FE | TE | NC | ND | FEC | FEE |
 |---|---|---|---|---|---|---|
@@ -176,7 +176,7 @@ Arreglo JSON, una entrada por línea. **Cuatro campos son obligatorios en cada l
  { "tipoMedioPago": "99", "medioPagoOtros": "Canje", "totalMedioPago": 500.00 }]
 ```
 
-`tipoMedioPago`: `01` efectivo, `02` tarjeta, `03` cheque, `04` transferencia o depósito, `05` recaudado por terceros, …, `99` otros (en ese caso lleva `medioPagoOtros`). El catálogo completo está en los Anexos v4.4. `totalMedioPago` se redondea a 2 decimales.
+`tipoMedioPago` (nota 6 de los Anexos 4.4): `01` efectivo, `02` tarjeta, `03` cheque, `04` transferencia o depósito bancario, `05` recaudado por terceros, `06` SINPE Móvil, `07` plataforma digital, `99` otros (en ese caso lleva `medioPagoOtros`). El catálogo completo está en los Anexos v4.4. `totalMedioPago` se redondea a 2 decimales.
 
 ## `totalDesgloseImpuesto`
 
@@ -200,10 +200,10 @@ Una entrada por cada combinación de impuesto y tarifa que aparezca en las líne
 
 | Campo | Notas |
 |---|---|
-| `tipoDoc` | Tipo del documento referenciado. Se aceptan `01`–`18` y `99`; cualquier otro valor da error. Con `99` va `tipoDocOtro`. |
+| `tipoDoc` | Tipo del documento referenciado (nota 10). Se aceptan `01`–`20` y `99`; cualquier otro valor da error. `19` factura de exportación, `20` recibo electrónico de pago. Con `99` va `tipoDocOtro`. |
 | `numero` | Clave (50 dígitos) o número del documento referenciado. |
 | `fechaEmision` | Fecha del documento referenciado. **Obligatoria**: sin ella, la referencia se omite sin aviso. |
-| `codigo` | Código de referencia (`01` anula, `02` corrige texto, `03` corrige monto, …). Con `99` va `codigoOtro`. |
+| `codigo` | Código de referencia (nota 9): `01` anula, `02` corrige monto, `04`–`12`, `13` anula por error material, `14` corrige monto por error material, `15` sustituye por error material, `16` sustituye comprobante rechazado, `17` pago (solo REP), `99` otros (con `codigoOtro`). |
 | `razon` | Texto libre. |
 
 ## `otrosCargos`
@@ -225,6 +225,6 @@ Otros campos: `tipoDocumentoOTROS` (con tipo `99`) y `tipoIdentidadTercero`, `nu
 
 ## Mensaje receptor (`MR`)
 
-Por la capa legacy (`w=genXML&r=gen_xml_mr`): `clave` (del comprobante **recibido**), `numero_cedula_emisor`, `fecha_emision_doc`, `mensaje` (`1` aceptado, `2` aceptado parcial, `3` rechazado), `detalle_mensaje`, `monto_total_impuesto`, `codigo_actividad`, `total_factura`, `numero_cedula_receptor` y `numero_consecutivo_receptor`.
+Por la API REST: ver [Mensaje receptor](Emisión-de-comprobantes#mensaje-receptor-mr). Por la capa legacy (`w=genXML&r=gen_xml_mr`): `clave` (del comprobante **recibido**), `numero_cedula_emisor`, `fecha_emision_doc`, `mensaje` (`1` aceptado, `2` aceptado parcial, `3` rechazado), `detalle_mensaje`, `monto_total_impuesto`, `codigo_actividad`, `condicion_impuesto`, `monto_total_impuesto_acreditar`, `monto_total_gasto_aplicable`, `total_factura`, `numero_cedula_receptor` y `numero_consecutivo_receptor`.
 
 > Los catálogos oficiales completos (condiciones de venta, medios de pago, códigos de referencia, tipos de documento de exoneración, etc.) están en los **Anexos y Estructuras v4.4** del Ministerio de Hacienda. Esta wiki no los copia, porque Hacienda los actualiza.

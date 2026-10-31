@@ -21,6 +21,8 @@ Las dos clases de usuario actúan siempre sobre **su** empresa. Ningún endpoint
 
 `POST /api/v1/auth/register`
 
+> Se puede apagar con `AUTH_REGISTRATION_ENABLED=false` (responde `403`). Recomendado en una instalación privada, una vez creada la cuenta.
+
 ```json
 {
   "full_name": "Ana Rodríguez",
@@ -69,12 +71,14 @@ Las contraseñas que vienen del API original (MD5) siguen sirviendo. Al primer l
 | `GET /api/v1/auth/me` | Devuelve `principal`, `id`, `user_name`, `email`, `company_id` y `abilities` del token. |
 | `POST /api/v1/auth/logout` | Revoca el token actual. |
 
+Los tokens no expiran salvo que se configure `SANCTUM_EXPIRATION` (minutos). Ver [[Configuración]].
+
 ## Límites de peticiones
 
 | Rutas | Límite |
 |---|---|
 | `auth/register`, `auth/login`, `auth/company/login` | 10 por minuto |
-| `POST documents`, `GET hacienda/status` | 60 por minuto |
+| `POST documents`, `POST documents/validate`, `GET hacienda/status` | 60 por minuto |
 | `GET hacienda/comprobantes` | 10 por minuto |
 
 Al pasarse, el API responde `429 Too Many Requests`.

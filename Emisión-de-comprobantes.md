@@ -21,7 +21,8 @@ El **emisor sale de la empresa del token**: cédula, nombre, ubicación, teléfo
 | `ND` | Nota de débito | Opcional. Requiere `informacion_referencia`. |
 | `FEC` | Factura electrónica de compra | Obligatorio |
 | `FEE` | Factura electrónica de exportación | Obligatorio |
-| `MR` | Mensaje receptor | **No use la vía REST.** Ver [[Limitaciones conocidas]]. |
+| `REP` | Recibo electrónico de pago | Obligatorio. Condición de venta `09` u `11` y referencia con código `17`. |
+| `MR` | Mensaje receptor (05/06/07) | Confirma un comprobante **recibido**. Campos propios: ver [Mensaje receptor](#mensaje-receptor-mr). |
 
 ## Ejemplo: tiquete con una línea exenta
 
@@ -112,11 +113,14 @@ El código CABYS de este ejemplo es ilustrativo. Use el que le corresponde a su 
 |---|---|---|
 | `tipo` | sí | `FE`, `TE`, `NC`, `ND`, `FEC`, `FEE` o `MR`. |
 | `environment` | no | `stag` o `prod`. Sin él, se usa el `env` de la empresa. |
-| `fecha_emision` | **en la práctica, sí** | ISO 8601 con zona: `2026-10-15T10:30:00-06:00`. El validador no lo exige, pero sin ella el XML sale con `FechaEmision` vacía. **Tiene que caer el mismo día que la clave**, que se arma con la hora de Costa Rica del servidor. |
+| `fecha_emision` | no | ISO 8601 con zona: `2026-10-15T10:30:00-06:00`. Sin ella se usa la hora actual de Costa Rica. **La fecha de la clave sale de este campo**, así que siempre coinciden. |
+| `situacion` | no | `normal` (default: la de la empresa), `contingencia` o `sininternet`. Va en la posición 42 de la clave. |
+| `callback_url` | no | URL `https` a la que Hacienda avisa el resultado (`callbackUrl` del Anexo 3; reintenta 3 veces). El API no recibe ese aviso: lo recibe su sistema. |
 | `consecutivo` | no | Si no lo manda, el API toma el siguiente del contador de la empresa para ese tipo y ambiente. |
 | `sucursal` / `terminal` | no | Default `001` / `00001`. Van en la clave y en el consecutivo. |
-| `codigoSeguridad` | no | 8 dígitos de la clave. Default `00000000`. |
+| `codigoSeguridad` | no | 8 dígitos de la clave. Sin él se genera uno **aleatorio**. Mándelo si quiere que un reintento produzca la misma clave. |
 | `params` | no | Objeto con parámetros extra del generador. Se combinan con el resto del cuerpo. |
+| header `Idempotency-Key` | no | Hasta 100 caracteres. Repetir la petición con la misma llave devuelve `200` con el comprobante ya emitido (`idempotent_replay: true`) en vez de emitir otro. Ver [Duplicados](#duplicados-e-idempotencia). |
 
 Todos los demás campos (receptor, condición de venta, líneas, totales, referencias…) usan **los mismos nombres que el generador del API original**. Están todos en [[Referencia de parámetros]].
 
@@ -133,43 +137,105 @@ Todos los demás campos (receptor, condición de venta, líneas, totales, refere
   "xml": "<XML sin firmar, en base64>",
   "xmlFirmado": "<XML firmado, en base64>",
   "envio": { "Status": 202, "text": ["HTTP/1.1 202 Accepted", "...headers...", ""] },
-  "document_id": 15
+  "document_id": 15,
+  "estado": "enviado",
+  "recepcion": { "status": 202, "causa": null }
 }
 ```
 
-> [!IMPORTANT]
-> **Que la respuesta sea `201` no quiere decir que Hacienda recibió el comprobante.** Hay que revisar `envio.Status`:
->
-> | `envio.Status` | Significado |
-> |---|---|
-> | `202` | Hacienda lo recibió y lo está procesando. |
-> | `400` | Hacienda lo rechazó en la recepción. La causa va en el header `X-Error-Cause`, dentro de `envio.text`. |
-> | `401` / `403` | Problema con el token o las credenciales. |
-> | `0` | No se pudo conectar con Hacienda (`text` trae el error). |
->
-> En todos esos casos el comprobante queda guardado con estado `enviado` y la clave y el consecutivo se consumen.
+`estado` y `recepcion` resumen lo que respondió la **recepción** de Hacienda:
 
-La aceptación o el rechazo **definitivo** llega después, porque Hacienda procesa en segundo plano. La API REST no registra una `callbackUrl`, así que hay que consultar. Consulte con `GET /api/v1/documents/{id}/status`. Ver [[Consulta de estado]].
+| `recepcion.status` | `estado` | Significado |
+|---|---|---|
+| `202` | `enviado` | Hacienda lo recibió y lo está procesando. El resultado definitivo (`aceptado`/`rechazado`) llega después: consúltelo con `GET /documents/{id}/status` o reciba el `callback_url`. |
+| `400` | `rechazado` | Hacienda lo rechazó en la recepción. `recepcion.causa` trae el header `X-Error-Cause` (por ejemplo, consecutivo ya registrado o XML inválido). |
+| `401` / `403` / `5xx` | `error` | Problema con el token, las credenciales o Hacienda. |
+| `0` | `error` | No se pudo conectar con Hacienda (`causa` trae el error). |
+
+> [!IMPORTANT]
+> Que la respuesta sea `201` solo quiere decir que el comprobante se generó, firmó y **se intentó enviar**. Lea `estado`. `envio` se conserva por compatibilidad con integraciones viejas.
+
+Si la emisión falla **antes** de enviar (certificado, PIN, token, XML), la respuesta es `422` y el intento queda igualmente registrado en `documents` con `estado = error` y el motivo en `mensaje_error`.
 
 ## Errores
 
 | Status | Cuándo |
 |---|---|
 | `422` con `errors` | Falló la validación del cuerpo: falta `tipo`, `detalles`, los totales, etc. |
-| `422` con `message` | No se pudo emitir: la empresa no tiene credenciales para el ambiente, no se encuentra el `.p12`, el PIN es incorrecto, el token de Hacienda falló o el generador no produjo XML. |
+| `422` con `message` | No se pudo emitir: la empresa no tiene credenciales para el ambiente, no se encuentra el `.p12`, el PIN es incorrecto, el token de Hacienda falló, el generador no produjo XML o (con `HACIENDA_XSD_BEFORE_SEND=true`) el XML no cumple el XSD. |
+| `409` con `message` y `document_id` | Ese consecutivo ya llegó a Hacienda. Ver [Duplicados](#duplicados-e-idempotencia). |
 | `403` | El token no tiene una empresa asociada. |
 | `429` | Más de 60 emisiones por minuto. |
 
 ## Consecutivos
 
-El contador vive en la tabla `consecutives`, uno por **empresa × ambiente × tipo de comprobante**. Se incrementa con un bloqueo de fila, así que dos emisiones simultáneas no reciben el mismo número.
+El contador vive en la tabla `consecutives`, uno por **empresa × ambiente × tipo de comprobante** (los mensajes receptor llevan una serie por tipo de confirmación: `CCE`, `CPCE`, `RCE`). Se incrementa con un bloqueo de fila, así que dos emisiones simultáneas no reciben el mismo número. Si manda `consecutivo`, se usa el suyo.
 
-**Cada llamada consume un consecutivo**, aunque Hacienda después rechace el comprobante. Para re-emitir un comprobante rechazado, haga una emisión nueva: le toca otra clave.
+Antes de consumir el consecutivo, el API resuelve todo lo que puede fallar sin depender del comprobante: credenciales, certificado y token de Hacienda. Después reserva el número, registra el intento (`estado = generando`), genera, firma y envía. Si falla al generar o firmar, el intento queda en `error` con el motivo y **el número se consumió**: puede reintentar con el mismo `consecutivo` (Hacienda nunca lo vio) o dejar el hueco.
+
+**Si Hacienda rechaza**, el consecutivo también se consumió. Un comprobante rechazado de forma definitiva se vuelve a emitir como un comprobante nuevo con referencia código `16` y `TipoDocIR` `10` a la clave rechazada.
+
+## Duplicados e idempotencia
+
+Dos protecciones, independientes:
+
+1. **`Idempotency-Key`** (header, opcional, hasta 100 caracteres, única por empresa). Si repite la petición con la misma llave, el API responde `200` con `clave`, `consecutivo`, `xmlFirmado`, `document_id`, `estado`, `recepcion` e `idempotent_replay: true`, sin tocar Hacienda ni la numeración. Úselo con una llave por intento de su sistema (por ejemplo, el id de la venta).
+2. **Consecutivo ya recibido → `409`.** Si el `consecutivo` que manda (o el que toca) ya tiene un comprobante del mismo tipo y ambiente que Hacienda **recibió** (`recepcion.status = 202`, o un registro anterior a esa columna que no quedó en `error`), el API responde `409` con `message` y el `document_id` existente, y no envía nada. Un intento anterior que Hacienda **no** recibió (`error`, `0`, `400`) no bloquea: se puede repetir con el mismo número.
+
+## Validar sin emitir
+
+`POST /api/v1/documents/validate` recibe **el mismo cuerpo** que la emisión, genera el XML con una clave provisional, lo firma con el certificado de la empresa y lo valida contra el XSD oficial v4.4. **No consume consecutivo ni envía nada.**
+
+```json
+{ "valid": false, "errors": ["Element '{...}CodigoCABYS': [facet 'length'] The value has a length of '5'; this differs from the allowed length of '13'. (línea 23)"], "xml": "<XML sin firmar, en base64>" }
+```
+
+Responde `200` aunque el comprobante no valide; `422` si el cuerpo no pasa la validación de la API o no hay credenciales/certificado.
+
+Con `HACIENDA_XSD_BEFORE_SEND=true` la emisión hace esta misma validación con el XML firmado antes de enviarlo, y responde `422` (intento en `error`) si no cumple. Está apagado por defecto. Ver [[Configuración]].
+
+## Mensaje receptor (`MR`)
+
+Confirma un comprobante que **otro** emisor le mandó a la empresa (aceptación `1`, aceptación parcial `2` o rechazo `3`). A diferencia de los demás tipos, la `clave` es la del comprobante **recibido** y el consecutivo es el de la serie propia de confirmaciones (`05`, `06` o `07` según `mensaje`).
+
+```json
+{
+  "tipo": "MR",
+  "environment": "stag",
+  "clave": "50601102600310199988800100001010000000001100000001",
+  "mensaje": "1",
+  "tipo_identificacion_emisor": "02",
+  "numero_cedula_emisor": "3101999888",
+  "fecha_emision": "2026-10-30T09:00:00-06:00",
+  "total_factura": 1130.00,
+  "monto_total_impuesto": 130.00,
+  "codigo_actividad": "620100",
+  "condicion_impuesto": "01"
+}
+```
+
+| Campo | Requerido | Notas |
+|---|---|---|
+| `clave` | sí | 50 caracteres: la clave del comprobante recibido. |
+| `mensaje` | sí | `1` aceptado, `2` aceptado parcialmente, `3` rechazado (nota 11). |
+| `detalle_mensaje` | con `2` y `3` | Motivo, 5 a 160 caracteres. |
+| `tipo_identificacion_emisor`, `numero_cedula_emisor` | sí | Quién emitió el comprobante recibido (`01`–`06` y su número). |
+| `total_factura` | sí | Debe coincidir con el total del comprobante recibido. |
+| `monto_total_impuesto` | si el comprobante tiene impuesto | |
+| `codigo_actividad` | no | Actividad económica (6 caracteres) a la que se aplica el crédito. |
+| `condicion_impuesto` | no | `01`–`05` (nota 18). |
+| `monto_total_impuesto_acreditar`, `monto_total_gasto_aplicable` | no | Nota 18. |
+| `fecha_emision` / `fecha_emision_doc` | no | Fecha de la confirmación; sin ella, ahora. |
+
+El API arma `NumeroCedulaReceptor` y `NumeroConsecutivoReceptor` con los datos de la empresa y manda a la recepción el mismo JSON que `sendMensaje` de la capa legacy (`emisor`, `receptor`, `consecutivoReceptor`). La respuesta tiene el mismo formato que las demás emisiones; `clave` es la del comprobante recibido y `consecutivo` el de la confirmación.
+
+> [!NOTE]
+> El XSD oficial de `MensajeReceptor` todavía exige que `NumeroCedulaReceptor` sea numérico (`\d{9,12}`). Una empresa con cédula jurídica alfanumérica no puede confirmar comprobantes hasta que Hacienda publique el XSD corregido.
 
 ## Comprobantes emitidos
 
 | Endpoint | Qué hace |
 |---|---|
 | `GET /api/v1/documents` | Lista paginada, del más nuevo al más viejo. Filtros: `?environment=stag\|prod`, `?tipo=FE`, `?per_page=25`. |
-| `GET /api/v1/documents/{id}` | `id`, `clave`, `consecutivo`, `tipo_documento`, `estado`, `environment`, `fecha_creacion`. |
+| `GET /api/v1/documents/{id}` | Los campos del listado (`id`, `clave`, `consecutivo`, `tipo_documento`, `estado`, `recepcion_status`, `mensaje_error`, `environment`, `fecha_creacion`) más `xml_enviado_base64` (el XML firmado que se envió) y `respuesta_mh_base64` (el `MensajeHacienda`, cuando ya se consultó). Esos dos XML son el respaldo fiscal: guárdelos. |
 | `GET /api/v1/documents/{id}/status` | Consulta a Hacienda y actualiza `estado`. Ver [[Consulta de estado]]. |

@@ -1,4 +1,4 @@
-Hacienda procesa los comprobantes **de forma asíncrona**. Puede avisar del resultado a una `callbackUrl`, pero la API REST no registra ninguna al emitir, así que hay que preguntarle. El API ofrece dos consultas.
+Hacienda procesa los comprobantes **de forma asíncrona**. Puede avisar del resultado a la `callback_url` que mande al emitir (la recibe su sistema, no el API), o puede preguntarle. El API ofrece estas consultas.
 
 > En la capa legacy, `w=send` sí acepta `callbackUrl`. El receptor incluido (`w=callback&r=callback`) solo **anota el aviso en el log**: no actualiza ningún comprobante.
 
@@ -6,7 +6,7 @@ Hacienda procesa los comprobantes **de forma asíncrona**. Puede avisar del resu
 
 `GET /api/v1/documents/{id}/status`
 
-Usa las credenciales ATV de la empresa para el ambiente del comprobante, le pregunta a Hacienda y **guarda en `estado`** el valor de `ind-estado` que responde Hacienda.
+Usa las credenciales ATV de la empresa para el ambiente del comprobante, le pregunta a Hacienda y **guarda en `estado`** el valor de `ind-estado` y en `respuesta_mh_base64` el `respuesta-xml` (el `MensajeHacienda`) que responde Hacienda. `document` trae los mismos campos que `GET /documents/{id}`, incluidos `xml_enviado_base64` y `respuesta_mh_base64`.
 
 ```json
 {
@@ -28,7 +28,7 @@ Sirve para comprobantes **que este API no emitió**, por ejemplo la factura de u
 
 | Parámetro | Requerido | Notas |
 |---|---|---|
-| `clave` | sí | Exactamente 50 dígitos. |
+| `clave` | sí | Exactamente 50 caracteres alfanuméricos. |
 | `environment` | no | `prod` o `stag`. Sin él, usa producción si la empresa tiene credenciales de producción, y si no, las de pruebas. |
 
 ```json
@@ -105,5 +105,6 @@ Los rechazos más comunes y su causa están en [[Solución de problemas]].
 ## Recomendaciones
 
 - Consulte cada pocos minutos, no en un ciclo continuo. El límite es de 60 consultas por minuto.
-- Guarde el `respuesta-xml` del estado final. El API **no lo guarda**: la columna `respuesta_mh_base64` de `documents` siempre queda vacía.
+- Guarde el `respuesta-xml` del estado final en su sistema. El API lo conserva en `documents.respuesta_mh_base64` y lo devuelve en `GET /documents/{id}`, pero la conservación de 5 años es responsabilidad del emisor.
+- El token de Hacienda se reutiliza mientras esté vigente (5 minutos): consultar seguido no pide un token por consulta.
 - En la [[capa legacy|API legacy]], la consulta es `w=consultar&r=consultarCom` con `clave`, `token` y `client_id`.

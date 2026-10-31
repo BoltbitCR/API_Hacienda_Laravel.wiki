@@ -8,6 +8,7 @@ Se definen en `config/hacienda.php`.
 |---|---|---|
 | `HACIENDA_VERIFY_SSL` | `true` | Verifica el certificado TLS de Hacienda. Ponerlo en `false` solo como escape temporal; el API original lo traía apagado. |
 | `HACIENDA_TIMEOUT` | `60` | Segundos de espera en las llamadas a Hacienda. |
+| `HACIENDA_XSD_BEFORE_SEND` | `false` | Con `true`, el XML firmado se valida contra el XSD oficial v4.4 antes de enviarlo; si no cumple, la emisión responde `422` y el intento queda en `error`. `POST /documents/validate` está disponible siempre. |
 | `HACIENDA_STAG_RECEPTION` | `https://api-sandbox.comprobanteselectronicos.go.cr/recepcion/v1/recepcion/` | Recepción del ambiente de pruebas. |
 | `HACIENDA_STAG_IDP` | `https://idp.comprobanteselectronicos.go.cr/auth/realms/rut-stag/protocol/openid-connect/token` | Token del ambiente de pruebas. |
 | `HACIENDA_STAG_COMPROBANTES` | `https://api-sandbox.comprobanteselectronicos.go.cr/recepcion/v1/comprobantes` | Lista de comprobantes del emisor en pruebas ([[Consulta de estado]]). |
@@ -32,7 +33,16 @@ Cada empresa guarda credenciales ATV y certificado **por ambiente**, y lleva con
 |---|---|---|
 | `SCRAMBLE_ENABLED` | `true` | Publica la documentación OpenAPI en `/docs/api`. **Recomendado `false` en producción.** |
 | `API_VERSION` | `0.0.1` (en el `.env.example`: `1.0.0`) | Versión que muestra la documentación OpenAPI. |
-| `CORS_ALLOWED_ORIGINS` | `*` | Orígenes permitidos, separados por coma. |
+| `CORS_ALLOWED_ORIGINS` | `*` | Orígenes permitidos, separados por coma. En producción, los reales o vacío (ninguno). |
+| `SANCTUM_EXPIRATION` | (vacío) | Minutos de vida de los tokens de la API. Vacío = no expiran. Recomendado `1440` en una instalación privada. |
+| `AUTH_REGISTRATION_ENABLED` | `true` | Con `false`, `POST /api/v1/auth/register` responde `403`. Apáguelo una vez creadas las cuentas. |
+| `CACHE_STORE` | `database` | El token de Hacienda se guarda en la caché mientras está vigente (≤ 4,5 min). Con `file` o `redis` no pasa por la tabla `cache`. |
+
+## Telemetría
+
+| Variable | Default | Uso |
+|---|---|---|
+| `TELEMETRY_ENABLED` | `true` | Una vez al día envía un UUID aleatorio de la instalación, `API_VERSION` y la versión de PHP a `TELEMETRY_URL`, para contar instalaciones activas. Ningún dato de emisores ni comprobantes. `php artisan telemetry:status` muestra el envío exacto. |
 
 ## Compatibilidad con el API legacy
 
@@ -47,4 +57,4 @@ Cada empresa guarda credenciales ATV y certificado **por ambiente**, y lleva con
 
 ## Zona horaria
 
-`APP_TIMEZONE` tiene como default `America/Costa_Rica`. **No la cambie.** La fecha de la clave se arma con el reloj del servidor, y si no coincide con la `FechaEmision` del XML, Hacienda rechaza el comprobante. Ver [[Solución de problemas]].
+`APP_TIMEZONE` tiene como default `America/Costa_Rica`. **No la cambie.** La fecha de la clave se toma de `fecha_emision` convertida a esa zona (y, si no se manda, de la hora actual en esa zona), así que la clave y `FechaEmision` siempre coinciden. Ver [[Solución de problemas]].

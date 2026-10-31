@@ -1,4 +1,22 @@
-El `docker-compose.yml` del repositorio es **para desarrollo**: usa `php artisan serve` y credenciales de prueba. En producción, use un servidor web con PHP-FPM (o equivalente) con la **raíz web en `public/`**.
+El `docker-compose.yml` del repositorio es **para desarrollo**: usa `php artisan serve` y credenciales de prueba. Para producción hay dos caminos: la **imagen Docker** del repositorio o un servidor web con PHP-FPM con la **raíz web en `public/`**.
+
+## Con Docker (recomendado)
+
+El repositorio trae `Dockerfile` (FrankenPHP, PHP ≥ 8.4.27, usuario sin privilegios), `docker-compose.prod.yml` (app en `127.0.0.1:8888` con healthcheck, MariaDB sin puerto publicado, volúmenes `app-storage` y `mysql-data`) y `.env.production.example`.
+
+```bash
+cp .env.production.example .env      # complete APP_KEY, contraseñas de la base, etc.
+docker compose pull                  # con API_IMAGE definido; si no, docker compose build
+docker compose up -d
+docker compose exec app php artisan migrate --force
+docker compose exec app php artisan db:seed --class=CatalogSeeder --force
+```
+
+Cada push a `v4.4` y cada tag `vX.Y.Z` publica la imagen en GHCR (`.github/workflows/docker-publish.yml`): `ghcr.io/boltbitcr/api_hacienda_laravel:v4.4`, `:sha-<7>` y `:X.Y.Z`. Fije `API_IMAGE` en el `.env` a una etiqueta `sha-` o a un digest para que `docker compose pull` traiga exactamente esa versión; sin `API_IMAGE`, `docker compose build` construye localmente. Las migraciones no corren solas: lánzelas después de cada actualización.
+
+Variables recomendadas en una instalación privada (un solo emisor, red interna): `LEGACY_API_ENABLED=false`, `SCRAMBLE_ENABLED=false`, `CORS_ALLOWED_ORIGINS=` (vacío), `AUTH_REGISTRATION_ENABLED=false` tras crear la cuenta, `SANCTUM_EXPIRATION=1440`, `HACIENDA_XSD_BEFORE_SEND=true`, `TELEMETRY_ENABLED=false`, `CACHE_STORE=file`. Respalde la `APP_KEY` y el volumen `app-storage` (certificados cifrados y XML).
+
+## Sin Docker
 
 ## Lista de verificación
 
@@ -29,7 +47,7 @@ El `docker-compose.yml` del repositorio es **para desarrollo**: usa `php artisan
 
 ### Archivos
 
-- [ ] `storage/` en almacenamiento **persistente y respaldado**. Ahí viven los certificados `.p12` de las empresas, en `storage/app/legacy-files/`.
+- [ ] `storage/` en almacenamiento **persistente y respaldado**. Ahí viven los certificados `.p12` de las empresas (cifrados con la `APP_KEY`), en `storage/app/legacy-files/`.
 - [ ] El usuario del servidor web puede escribir en `storage/` y `bootstrap/cache/`.
 
 ### Optimización

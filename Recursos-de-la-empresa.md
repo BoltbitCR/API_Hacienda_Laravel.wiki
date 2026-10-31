@@ -21,7 +21,8 @@ Todos los campos son opcionales; solo se cambian los que se envían.
 | `nombre` | Nombre o razón social del emisor. |
 | `nombre_comercial` | |
 | `tipo_cedula` | **Código numérico del esquema v4.4**: `01` física, `02` jurídica, `03` DIMEX, `04` NITE (el esquema admite de `01` a `06`). Va tal cual en la clave y en `Emisor/Identificacion/Tipo`. |
-| `cedula` | Solo dígitos. |
+| `cedula` | Dígitos; una cédula jurídica puede ser alfanumérica (`3101A00001`, con o sin guiones). |
+| `proveedor_sistemas` | Cédula del **proveedor del sistema de facturación**, para el nodo `ProveedorSistemas`. Vacío = desarrollo propio: se usa la cédula de la empresa. |
 | `email` | Correo del emisor. Tiene que ser válido, o el generador omite `CorreoElectronico`. |
 | `tel_cod_pais`, `tel_numero` | Por ejemplo `506` y `22001100`. |
 | `fax_cod_pais`, `fax_numero` | |
@@ -29,7 +30,7 @@ Todos los campos son opcionales; solo se cambian los que se envían.
 | `sennas` | Otras señas. |
 | `tipo_cambio` | Default `1`. |
 | `env` | Ambiente por defecto al emitir: `api-stag` o `api-prod`. |
-| `situacion` | `normal`, `contingencia` o `sininternet`. Va en la clave. |
+| `situacion` | `normal`, `contingencia` o `sininternet`. Va en la clave, salvo que la emisión mande su propia `situacion`. |
 
 > [!NOTE]
 > La **ubicación del emisor** sale en el XML solo si están provincia, cantón, distrito y otras señas. El API normaliza los códigos al ancho que pide el esquema (provincia de 1 dígito, cantón y distrito de 2). En v4.4 el **barrio es texto**, así que el API pone el *nombre* del barrio según el catálogo, y lo omite si tiene menos de 5 caracteres. **La dirección tiene que coincidir con la inscrita en Hacienda.** Si no coincide, el comprobante se rechaza.
@@ -80,7 +81,7 @@ curl -X POST https://su-servidor/api/v1/company/certificate \
   -F environment=stag -F pin=1234 -F certificate=@llave.p12
 ```
 
-Los certificados se guardan en `storage/app/legacy-files/<usuario>/hacienda/`. **En producción, ese directorio tiene que estar en almacenamiento persistente.**
+Los certificados se guardan en `storage/app/legacy-files/<usuario>/hacienda/`, **cifrados con la `APP_KEY`** (los subidos antes de esta versión siguen en claro y funcionan igual). **En producción, ese directorio tiene que estar en almacenamiento persistente**, y la `APP_KEY` respaldada: sin ella no se pueden leer ni el certificado ni el PIN.
 
 ## Sucursales y terminales
 
