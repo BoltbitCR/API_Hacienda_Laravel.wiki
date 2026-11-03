@@ -120,7 +120,7 @@ El código CABYS de este ejemplo es ilustrativo. Use el que le corresponde a su 
 | `sucursal` / `terminal` | no | Default `001` / `00001`. Van en la clave y en el consecutivo. |
 | `codigoSeguridad` | no | 8 dígitos de la clave. Sin él se genera uno **aleatorio**. Mándelo si quiere que un reintento produzca la misma clave. |
 | `params` | no | Objeto con parámetros extra del generador. Se combinan con el resto del cuerpo. |
-| header `Idempotency-Key` | no | Hasta 100 caracteres. Repetir la petición con la misma llave devuelve `200` con el comprobante ya emitido (`idempotent_replay: true`) en vez de emitir otro. Ver [Duplicados](#duplicados-e-idempotencia). |
+| header `Idempotency-Key` | no | Hasta 100 caracteres. Repetir la petición con la misma llave nunca emite otro comprobante: devuelve el ya emitido o reintenta lo que Hacienda no recibió. Ver [Duplicados](#duplicados-e-idempotencia). |
 
 Todos los demás campos (receptor, condición de venta, líneas, totales, referencias…) usan **los mismos nombres que el generador del API original**. Están todos en [[Referencia de parámetros]].
 
@@ -128,7 +128,7 @@ Todos los demás campos (receptor, condición de venta, líneas, totales, refere
 
 ## Respuesta
 
-`201 Created`:
+El código HTTP refleja lo que respondió la recepción de Hacienda. Con `201 Created`:
 
 ```json
 {
@@ -152,18 +152,25 @@ Todos los demás campos (receptor, condición de venta, líneas, totales, refere
 | `401` / `403` / `5xx` | `error` | Problema con el token, las credenciales o Hacienda. |
 | `0` | `error` | No se pudo conectar con Hacienda (`causa` trae el error). |
 
-> [!IMPORTANT]
-> Que la respuesta sea `201` solo quiere decir que el comprobante se generó, firmó y **se intentó enviar**. Lea `estado`. `envio` se conserva por compatibilidad con integraciones viejas.
+| Recepción | HTTP | Cuerpo |
+|---|---|---|
+| `202` | `201` | El de arriba. |
+| `400` | `422` | El mismo cuerpo con `estado: rechazado` y, además, `message` con la causa. |
+| `0`, `5xx` u otro | `502` | El mismo cuerpo con `estado: error` y `message`. Hacienda **no** lo recibió: se puede reintentar con el mismo `consecutivo` o, mejor, repetir con la misma `Idempotency-Key`, que reenvía el mismo XML firmado. |
 
-Si la emisión falla **antes** de enviar (certificado, PIN, token, XML), la respuesta es `422` y el intento queda igualmente registrado en `documents` con `estado = error` y el motivo en `mensaje_error`.
+`201` quiere decir que Hacienda **recibió** el comprobante; el resultado definitivo (`aceptado`/`rechazado`) llega después. `envio` se conserva por compatibilidad con integraciones viejas.
+
+Si la emisión falla **antes** de enviar (certificado, PIN, credenciales rechazadas, XML), la respuesta es `422` y el intento queda igualmente registrado en `documents` con `estado = error` y el motivo en `mensaje_error`.
 
 ## Errores
 
 | Status | Cuándo |
 |---|---|
 | `422` con `errors` | Falló la validación del cuerpo: falta `tipo`, `detalles`, los totales, etc. |
-| `422` con `message` | No se pudo emitir: la empresa no tiene credenciales para el ambiente, no se encuentra el `.p12`, el PIN es incorrecto, el token de Hacienda falló, el generador no produjo XML o (con `HACIENDA_XSD_BEFORE_SEND=true`) el XML no cumple el XSD. |
-| `409` con `message` y `document_id` | Ese consecutivo ya llegó a Hacienda. Ver [Duplicados](#duplicados-e-idempotencia). |
+| `422` con `message` | No se pudo emitir: la empresa no tiene credenciales para el ambiente, no se encuentra el `.p12`, el PIN es incorrecto, el IdP de Hacienda rechazó las credenciales ATV, el generador no produjo XML o (con `HACIENDA_XSD_BEFORE_SEND=true`) el XML no cumple el XSD. También la recepción `400` (ver arriba). |
+| `502` con `message` | Hacienda no recibió el comprobante (ver arriba). Se puede reintentar. |
+| `503` con `message` y header `Retry-After` | El IdP de Hacienda (el que da el token) no responde, responde `5xx` o `429`. No se consumió consecutivo ni se registró nada: repita la misma petición más tarde. |
+| `409` con `message` y `document_id` | Ese consecutivo ya llegó a Hacienda, o hay otra emisión en curso con la misma `Idempotency-Key`. Ver [Duplicados](#duplicados-e-idempotencia). |
 | `403` | El token no tiene una empresa asociada. |
 | `429` | Más de 60 emisiones por minuto. |
 
@@ -179,7 +186,14 @@ Antes de consumir el consecutivo, el API resuelve todo lo que puede fallar sin d
 
 Dos protecciones, independientes:
 
-1. **`Idempotency-Key`** (header, opcional, hasta 100 caracteres, única por empresa). Si repite la petición con la misma llave, el API responde `200` con `clave`, `consecutivo`, `xmlFirmado`, `document_id`, `estado`, `recepcion` e `idempotent_replay: true`, sin tocar Hacienda ni la numeración. Úselo con una llave por intento de su sistema (por ejemplo, el id de la venta).
+1. **`Idempotency-Key`** (header, opcional, hasta 100 caracteres, única por empresa). Úselo con una llave por comprobante de su sistema (por ejemplo, el id de la venta) y repita **la misma petición** con la misma llave cuando no sepa si salió. Según el intento anterior:
+
+   | Intento anterior | Qué hace el API |
+   |---|---|
+   | Hacienda lo recibió (`202`) o lo rechazó (`400`) | Devuelve lo emitido sin tocar Hacienda ni la numeración: `200` (o `422` si fue rechazado) con `clave`, `consecutivo`, `xmlFirmado`, `document_id`, `estado`, `recepcion` e `idempotent_replay: true`. |
+   | Hacienda no lo recibió (`0`, `5xx`…) | Reenvía **el mismo XML firmado** (misma clave y consecutivo) con un token nuevo. Responde como una emisión (`201` / `422` / `502`) con `reenviado: true`. |
+   | Falló antes de firmarse (certificado, PIN…) | Lo vuelve a emitir con **el mismo consecutivo**. El intento fallido queda en `documents` como historial, sin la llave. |
+   | Sigue en curso (`generando`, menos de 10 min) u otra petición con la llave está en curso | `409`. |
 2. **Consecutivo ya recibido → `409`.** Si el `consecutivo` que manda (o el que toca) ya tiene un comprobante del mismo tipo y ambiente que Hacienda **recibió** (`recepcion.status = 202`, o un registro anterior a esa columna que no quedó en `error`), el API responde `409` con `message` y el `document_id` existente, y no envía nada. Un intento anterior que Hacienda **no** recibió (`error`, `0`, `400`) no bloquea: se puede repetir con el mismo número.
 
 ## Validar sin emitir

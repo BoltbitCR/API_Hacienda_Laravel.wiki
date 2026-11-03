@@ -20,6 +20,14 @@ Usa las credenciales ATV de la empresa para el ambiente del comprobante, le preg
 }
 ```
 
+| Status | Cuándo |
+|---|---|
+| `200` | Hacienda respondió con el estado. |
+| `404` | Hacienda no tiene esa clave: nunca recibió el comprobante. `estado` no cambia. |
+| `422` | La empresa no tiene credenciales para ese ambiente o el IdP las rechazó. |
+| `502` | No se pudo consultar Hacienda (sin conexión, `5xx` u otro error; `message` trae la causa). `estado` no cambia. |
+| `503` | El IdP de Hacienda no responde. Header `Retry-After`. |
+
 ## De cualquier comprobante, por su clave
 
 `GET /api/v1/hacienda/status?clave=<50 dígitos>&environment=prod`
@@ -38,9 +46,10 @@ Sirve para comprobantes **que este API no emitió**, por ejemplo la factura de u
 | Status | Cuándo |
 |---|---|
 | `200` | Hacienda respondió. |
-| `404` | Hacienda no tiene esa clave registrada (body vacío). |
+| `404` | Hacienda no tiene esa clave registrada (`404` o body vacío). |
 | `422` | La clave no tiene 50 dígitos, la empresa no tiene credenciales, o las credenciales no autenticaron. |
-| `502` | No se pudo hablar con Hacienda. |
+| `502` | No se pudo consultar Hacienda (sin conexión, `5xx` u otro error; `message` trae la causa). |
+| `503` | El IdP de Hacienda no responde. Header `Retry-After`. |
 | `429` | Más de 60 consultas por minuto. |
 
 ## Comprobantes registrados del emisor
@@ -71,6 +80,7 @@ Cada comprobante viaja tal como lo da Hacienda. El consecutivo está dentro de l
 | `200` | Hacienda respondió todas las páginas. `comprobantes` puede venir vacío. |
 | `422` | La empresa no tiene tipo y número de identificación, no tiene credenciales, o las credenciales no autenticaron. |
 | `502` | Hacienda falló en alguna página o no se pudo hablar con ella. |
+| `503` | El IdP de Hacienda no responde. Header `Retry-After`. |
 | `429` | Más de 10 consultas por minuto. |
 
 Las confirmaciones del receptor (tipos 05 a 07) **no aparecen** en esta lista: Hacienda no las expone ahí.

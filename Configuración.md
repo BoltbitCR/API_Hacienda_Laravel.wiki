@@ -7,7 +7,8 @@ Se definen en `config/hacienda.php`.
 | Variable | Default | Uso |
 |---|---|---|
 | `HACIENDA_VERIFY_SSL` | `true` | Verifica el certificado TLS de Hacienda. Ponerlo en `false` solo como escape temporal; el API original lo traía apagado. |
-| `HACIENDA_TIMEOUT` | `60` | Segundos de espera en las llamadas a Hacienda. |
+| `HACIENDA_CONNECT_TIMEOUT` | `10` | Segundos para que Hacienda acepte la conexión, en todas las llamadas (token, recepción, consultas). Corto a propósito: con Hacienda caída la petición falla en segundos en vez de esperar `HACIENDA_TIMEOUT`. |
+| `HACIENDA_TIMEOUT` | `60` | Tope en segundos de cada llamada completa a Hacienda (conexión + respuesta). La consulta de estado usa 30. Una emisión hace hasta dos llamadas (token + recepción): **el cliente del API debería esperar al menos 2 × `HACIENDA_TIMEOUT`**, o cortará antes de saber el resultado. |
 | `HACIENDA_XSD_BEFORE_SEND` | `false` | Con `true`, el XML firmado se valida contra el XSD oficial v4.4 antes de enviarlo; si no cumple, la emisión responde `422` y el intento queda en `error`. `POST /documents/validate` está disponible siempre. |
 | `HACIENDA_STAG_RECEPTION` | `https://api-sandbox.comprobanteselectronicos.go.cr/recepcion/v1/recepcion/` | Recepción del ambiente de pruebas. |
 | `HACIENDA_STAG_IDP` | `https://idp.comprobanteselectronicos.go.cr/auth/realms/rut-stag/protocol/openid-connect/token` | Token del ambiente de pruebas. |
@@ -15,8 +16,9 @@ Se definen en `config/hacienda.php`.
 | `HACIENDA_PROD_RECEPTION` | `https://api.comprobanteselectronicos.go.cr/recepcion/v1/recepcion/` | Recepción de producción. |
 | `HACIENDA_PROD_IDP` | `https://idp.comprobanteselectronicos.go.cr/auth/realms/rut/protocol/openid-connect/token` | Token de producción. |
 | `HACIENDA_PROD_COMPROBANTES` | `https://api.comprobanteselectronicos.go.cr/recepcion/v1/comprobantes` | Lista de comprobantes del emisor en producción. |
-| `HACIENDA_ENV` | `stag` | **Hoy no se lee.** Ver [[Limitaciones conocidas]]. El ambiente sale de cada petición o de la empresa. |
-| `HACIENDA_POLICY_URL` / `HACIENDA_POLICY_DIGEST` | | **Hoy no se leen.** La política de firma v4.4 viene fija en el paquete de firma. |
+| `HACIENDA_POLICY_URL` / `HACIENDA_POLICY_DIGEST` | (vacías) | Política de firma XAdES. Vacías = la oficial v4.4 que trae el paquete de firma, que es la correcta. Solo cambiarlas si Hacienda publica otra resolución: van juntas (`digest` = SHA-256 del PDF en base64), o la recepción rechaza la firma. |
+
+No hay variable de ambiente global: el ambiente sale de `environment` en cada petición o del `env` de la empresa (`HACIENDA_ENV` se eliminó).
 
 ### Los dos ambientes
 
@@ -36,7 +38,7 @@ Cada empresa guarda credenciales ATV y certificado **por ambiente**, y lleva con
 | `CORS_ALLOWED_ORIGINS` | `*` | Orígenes permitidos, separados por coma. En producción, los reales o vacío (ninguno). |
 | `SANCTUM_EXPIRATION` | (vacío) | Minutos de vida de los tokens de la API. Vacío = no expiran. Recomendado `1440` en una instalación privada. |
 | `AUTH_REGISTRATION_ENABLED` | `true` | Con `false`, `POST /api/v1/auth/register` responde `403`. Apáguelo una vez creadas las cuentas. |
-| `CACHE_STORE` | `database` | El token de Hacienda se guarda en la caché mientras está vigente (≤ 4,5 min). Con `file` o `redis` no pasa por la tabla `cache`. |
+| `CACHE_STORE` | `database` | El token de Hacienda se guarda en la caché mientras está vigente (≤ 4,5 min), y los reintentos con la misma `Idempotency-Key` se bloquean con un lock de caché. Con `file` o `redis` no pasan por las tablas `cache`/`cache_locks`. Con varias réplicas, use una caché compartida (`database` o `redis`), no `file`. |
 
 ## Telemetría
 
@@ -52,7 +54,6 @@ Cada empresa guarda credenciales ATV y certificado **por ambiente**, y lleva con
 | `LEGACY_CRYPTO_KEY` | (vacío) | Clave AES-256-CBC del API original (`cryptoKey` del `.env` viejo). Solo hace falta para validar sesiones existentes del legacy y para `legacy:migrate-data`. |
 | `LEGACY_SESSION_LIFETIME` | `3600` | Vida de las sesiones legacy, en segundos. `-1` reproduce un bug del original: la sesión nunca valida. |
 | `LEGACY_VERSION_FILE` | `<raíz>/VERSION` | Archivo que lee `w=version`. |
-| `LEGACY_OPEN_ENDPOINTS` | `true` | **Hoy no se lee.** Ver [[Limitaciones conocidas]]. |
 | `LEGACY_DB_HOST` / `_PORT` / `_DATABASE` / `_USERNAME` / `_PASSWORD` | `127.0.0.1` / `4407` / `testdb` / `testuser` / `testpassword` | Base de datos del API viejo. La usan solo los comandos de [[Migración desde el API legacy]]. |
 
 ## Zona horaria

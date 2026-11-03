@@ -131,6 +131,6 @@ Son públicos y no piden token.
 | `GET /api/v1/geo/provinces/{p}/cantons/{c}/districts/{d}/neighborhoods` | Barrios. |
 | `GET /api/v1/catalogs/tax-types` | Tipos de impuesto. |
 | `GET /api/v1/catalogs/measure-units` | Unidades de medida. |
-| `GET /api/v1/catalogs/id-types` | Tipos de identificación, con los **nombres heredados** del API original (`fisico`, `juridico`, `dimex`, `nite`…). **No envíe ese `codigo` al emitir**: el XML necesita el código numérico (`01`–`06`), y con el nombre Hacienda rechaza el comprobante. |
+| `GET /api/v1/catalogs/id-types` | Tipos de identificación del XML v4.4: `[{"codigo": "01", "descripcion": "Cédula Física"}, …]` del `01` al `06` (Física, Jurídica, DIMEX, NITE, Extranjero No Domiciliado, No Contribuyente). Ese `codigo` es el que va en `tipo_cedula` y `receptor_tipo_identif`. La capa legacy (`facturador/get_type_of_id`) sigue devolviendo los nombres del original. |
 
 Si responden `[]`, faltó sembrar los catálogos. Ver [[Instalación]].

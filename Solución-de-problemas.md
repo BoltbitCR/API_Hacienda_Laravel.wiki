@@ -10,7 +10,7 @@ Para ver el motivo exacto de un rechazo, decodifique el `respuesta-xml` de la co
 | Falta la ubicación del emisor | Faltan provincia, cantón, distrito u otras señas, o **los catálogos geográficos están vacíos** y nunca se pudo guardar la ubicación. | `GET /api/v1/geo/provinces` tiene que listar 7 provincias. Si responde `[]`, corra el `CatalogSeeder`. Ver [[Instalación]]. |
 | **-110 / -111**, resumen | Un servicio quedó sumado en un total de mercancías, o al revés. | Clasifique cada línea por el primer dígito del CABYS: 0–4 bienes, 5–9 servicios. |
 | La fecha de la clave no coincide con `FechaEmision` | La clave se arma con la hora de Costa Rica del servidor. Si usted manda `fecha_emision` en UTC, cerca de la medianoche las fechas caen en días distintos. | Mande `fecha_emision` en hora de Costa Rica (`-06:00`) y no cambie `APP_TIMEZONE`. |
-| El XML no valida: `Identificacion/Tipo` | Mandó el tipo de cédula como texto (`fisico`, `juridico`). | Use el código numérico: `01`, `02`, `03`, `04`… |
+| El XML no valida: `Identificacion/Tipo` | Mandó el tipo de cédula como texto por la capa legacy (`fisico`, `juridico`), o un valor que no es `01`–`06`. La API REST convierte los nombres heredados; `genXML` legacy no. | Use el código numérico: `01`–`06` (`GET /catalogs/id-types`). |
 | El XML no valida: `Receptor/Nombre` | Un `TE` sin cliente salió con un `<Receptor>` vacío. | Mande `omitir_receptor: "true"`. |
 | El XML no valida: falta `BaseImponible` o `Impuesto` | Una línea exenta salió sin impuesto. | En v4.4 **todas** las líneas llevan `baseImponible` e `impuesto`. |
 
