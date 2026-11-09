@@ -23,9 +23,9 @@ Usa las credenciales ATV de la empresa para el ambiente del comprobante, le preg
 | Status | Cuándo |
 |---|---|
 | `200` | Hacienda respondió con el estado. |
-| `404` | Hacienda no tiene esa clave: nunca recibió el comprobante. `estado` no cambia. |
+| `404` | Hacienda no tiene esa clave: nunca recibió el comprobante. Hacienda lo responde con `400` y `X-Error-Cause` «El comprobante [clave] no ha sido recibido.»; el API lo traduce a `404`. `estado` no cambia. |
 | `422` | La empresa no tiene credenciales para ese ambiente o el IdP las rechazó. |
-| `502` | No se pudo consultar Hacienda (sin conexión, `5xx` u otro error; `message` trae la causa). `estado` no cambia. |
+| `502` | No se pudo consultar Hacienda (sin conexión, `5xx`, otro `400`, o un `200` sin estado; `message` trae la causa). `estado` no cambia. |
 | `503` | El IdP de Hacienda no responde. Header `Retry-After`. |
 
 ## De cualquier comprobante, por su clave
@@ -46,9 +46,9 @@ Sirve para comprobantes **que este API no emitió**, por ejemplo la factura de u
 | Status | Cuándo |
 |---|---|
 | `200` | Hacienda respondió. |
-| `404` | Hacienda no tiene esa clave registrada (`404` o body vacío). |
+| `404` | Hacienda no tiene esa clave registrada (responde `400` «no ha sido recibido», o `404`). |
 | `422` | La clave no tiene 50 dígitos, la empresa no tiene credenciales, o las credenciales no autenticaron. |
-| `502` | No se pudo consultar Hacienda (sin conexión, `5xx` u otro error; `message` trae la causa). |
+| `502` | No se pudo consultar Hacienda (sin conexión, `5xx`, otro `400`, o un `200` sin estado; `message` trae la causa). |
 | `503` | El IdP de Hacienda no responde. Header `Retry-After`. |
 | `429` | Más de 60 consultas por minuto. |
 
