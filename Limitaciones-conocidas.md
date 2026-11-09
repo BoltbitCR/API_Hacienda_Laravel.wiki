@@ -2,7 +2,7 @@ Lo que hoy no funciona o no hace lo que parece. Está verificado contra el códi
 
 ## Emisión (API REST)
 
-- **La validación REST es parcial.** Exige `tipo`, `condicion_venta`, `detalles`, los tres totales principales, `informacion_referencia` en NC/ND/REP y los campos propios del MR. Si falta otro dato obligatorio del comprobante, el XML sale incompleto y el rechazo llega de Hacienda, salvo que valide antes con `POST /documents/validate` o active `HACIENDA_XSD_BEFORE_SEND`. Ver [[Emisión de comprobantes]].
+- **La validación REST es parcial.** Exige `tipo`, `condicion_venta`, `detalles`, los tres totales principales, `informacion_referencia` en NC/ND/REP/FEC y los campos propios del MR. Si falta otro dato obligatorio del comprobante, el XML sale incompleto y el rechazo llega de Hacienda, salvo que valide antes con `POST /documents/validate` o active `HACIENDA_XSD_BEFORE_SEND`. Ver [[Emisión de comprobantes]].
 - **`totalDesgloseImpuesto` tiene que ir como string JSON.** A diferencia de `detalles` y `medios_pago`, el API no lo convierte.
 - **El API no recibe el `callbackUrl` de Hacienda.** Puede mandar `callback_url` al emitir, pero el aviso llega a su sistema; el módulo legacy `w=callback` solo anota en el log.
 - **Los receptores y productos guardados no se usan al emitir.** Son registros de consulta.

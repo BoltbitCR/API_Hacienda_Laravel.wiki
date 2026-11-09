@@ -21,7 +21,7 @@ En la capa legacy (`w=genXML`) hay que mandar todos.
 
 `sí` = requerido · `opc.` = opcional · `—` = ese tipo no lo usa.
 
-> La columna «requerido» es la que **valida la capa legacy**: si falta uno, responde `Falta el parametro requerido: X`. La API REST valida `tipo`, `condicion_venta`, `detalles`, `total_ventas`, `total_ventas_neta`, `total_comprobante`, `informacion_referencia` (en NC, ND y REP) y los campos del `MR`. Si falta otro requerido, el XML sale incompleto y Hacienda lo rechaza.
+> La columna «requerido» es la que **valida la capa legacy**: si falta uno, responde `Falta el parametro requerido: X`. La API REST valida `tipo`, `condicion_venta`, `detalles`, `total_ventas`, `total_ventas_neta`, `total_comprobante`, `informacion_referencia` (en NC, ND, REP y FEC) y los campos del `MR`. Si falta otro requerido, el XML sale incompleto y Hacienda lo rechaza.
 
 | Parámetro | FE | TE | NC | ND | FEC | FEE |
 |---|---|---|---|---|---|---|

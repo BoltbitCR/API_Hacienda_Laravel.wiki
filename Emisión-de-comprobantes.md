@@ -243,6 +243,8 @@ Confirma un comprobante que **otro** emisor le mandó a la empresa (aceptación 
 
 El API arma `NumeroCedulaReceptor` y `NumeroConsecutivoReceptor` con los datos de la empresa y manda a la recepción el mismo JSON que `sendMensaje` de la capa legacy (`emisor`, `receptor`, `consecutivoReceptor`). La respuesta tiene el mismo formato que las demás emisiones; `clave` es la del comprobante recibido y `consecutivo` el de la confirmación.
 
+Hacienda identifica la confirmación como `{clave}-{consecutivo}`. Con esa forma se consulta su estado (ver [[Consulta de estado]]) y se pregunta si ya la tiene antes de reenviarla con la misma `Idempotency-Key`.
+
 > [!NOTE]
 > El XSD oficial de `MensajeReceptor` todavía exige que `NumeroCedulaReceptor` sea numérico (`\d{9,12}`). Una empresa con cédula jurídica alfanumérica no puede confirmar comprobantes hasta que Hacienda publique el XSD corregido.
 

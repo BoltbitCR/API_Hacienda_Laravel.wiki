@@ -8,6 +8,8 @@ Hacienda procesa los comprobantes **de forma asíncrona**. Puede avisar del resu
 
 Usa las credenciales ATV de la empresa para el ambiente del comprobante, le pregunta a Hacienda y **guarda en `estado`** el valor de `ind-estado` y en `respuesta_mh_base64` el `respuesta-xml` (el `MensajeHacienda`) que responde Hacienda. `document` trae los mismos campos que `GET /documents/{id}`, incluidos `xml_enviado_base64` y `respuesta_mh_base64`.
 
+Un `MR` se consulta como `{clave}-{consecutivo}`: la clave del comprobante recibido y el consecutivo de 20 dígitos de la confirmación (`consecutivoReceptor`). Así lo identifica Hacienda; con la clave sola respondería el estado de la factura del proveedor. `hacienda.clave` trae esa forma compuesta.
+
 ```json
 {
   "document": { "id": 15, "clave": "506...", "estado": "aceptado", "environment": "api-stag", "...": "..." },
