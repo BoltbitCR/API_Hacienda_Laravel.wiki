@@ -176,7 +176,7 @@ Arreglo JSON, una entrada por línea. **Cuatro campos son obligatorios en cada l
  { "tipoMedioPago": "99", "medioPagoOtros": "Canje", "totalMedioPago": 500.00 }]
 ```
 
-`tipoMedioPago` (nota 6 de los Anexos 4.4): `01` efectivo, `02` tarjeta, `03` cheque, `04` transferencia o depósito bancario, `05` recaudado por terceros, `06` SINPE Móvil, `07` plataforma digital, `99` otros (en ese caso lleva `medioPagoOtros`). El catálogo completo está en los Anexos v4.4. `totalMedioPago` se redondea a 2 decimales.
+`tipoMedioPago` (nota 6 de los Anexos 4.4): `01` efectivo, `02` tarjeta, `03` cheque, `04` transferencia o depósito bancario, `05` recaudado por terceros, `06` SINPE Móvil, `07` plataforma digital, `99` otros (en ese caso lleva `medioPagoOtros`). El catálogo completo está en los Anexos v4.4. `totalMedioPago` va con hasta 5 decimales, como `total_comprobante`. Con dos o más medios, la suma tiene que coincidir con `total_comprobante` o Hacienda rechaza el comprobante.
 
 ## `totalDesgloseImpuesto`
 

@@ -7,7 +7,7 @@ Lo que hoy no funciona o no hace lo que parece. Está verificado contra el códi
 - **El API no recibe el `callbackUrl` de Hacienda.** Puede mandar `callback_url` al emitir, pero el aviso llega a su sistema; el módulo legacy `w=callback` solo anota en el log.
 - **Los receptores y productos guardados no se usan al emitir.** Son registros de consulta.
 - **Consecutivo consumido tras un rechazo de Hacienda.** Si la recepción responde `400` o el comprobante sale rechazado, el número ya se usó. El API permite reintentar con el mismo `consecutivo` cuando Hacienda **no** lo recibió; si lo recibió, responde `409`.
-- **Se asume que Hacienda responde `404` a una clave que no recibió.** `GET /documents/{id}/status` y `GET /hacienda/status` lo traducen a `404`; si Hacienda respondiera `400` con `X-Error-Cause`, sale `502` con esa causa.
+- **Una clave que Hacienda no recibió sale como `502`, no `404`.** Hacienda responde a esa consulta con `400` y `X-Error-Cause: El comprobante [clave] no ha sido recibido.` (verificado en el sandbox), no con `404`. `GET /documents/{id}/status` y `GET /hacienda/status` lo devuelven como `502` con esa causa en `message`. Por la misma razón, repetir con la `Idempotency-Key` algo que quedó en `0`/`5xx` no consulta antes de reenviar.
 - **Mensaje receptor con cédula alfanumérica.** El XSD oficial de `MensajeReceptor` exige `NumeroCedulaReceptor` numérico (`\d{9,12}`): una empresa receptora con cédula jurídica alfanumérica no puede confirmar comprobantes hasta que Hacienda publique el XSD corregido.
 - **`GET /hacienda/comprobantes` con cédula alfanumérica.** El filtro `emisor` se arma solo con dígitos; con una cédula con letras no está verificado qué espera Hacienda.
 
