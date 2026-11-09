@@ -134,6 +134,7 @@ Arreglo JSON, una entrada por línea. **Cuatro campos son obligatorios en cada l
 | `descuento` | Arreglo de descuentos de la línea. |
 | `baseImponible` | Base sobre la que se calcula el impuesto. **Va siempre en v4.4**, también en líneas exentas. |
 | `impuesto` | Arreglo de impuestos. **Va siempre en v4.4.** Ver la tabla siguiente. |
+| `impuestoNeto` | Impuesto menos lo exonerado. En la `FEE` no se escribe: la `LineaDetalle` del XSD 4.4 de exportación pasa de `Impuesto` a `MontoTotalLinea`, sin `ImpuestoNeto` (ni `BaseImponible` ni `ImpuestoAsumidoEmisorFabrica`). Si los manda, se ignoran. |
 | `numeroVINoSerie`, `registroMedicamento`, `formaFarmaceutica` | Para vehículos y medicamentos. |
 | `detalleSurtido` | Componentes de un surtido (combo). Las líneas usan los mismos campos con el sufijo `Surtido`. |
 
