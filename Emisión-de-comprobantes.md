@@ -4,7 +4,7 @@
 consecutivo ─► clave (50 dígitos) ─► XML v4.4 ─► firma XAdES-EPES ─► token ATV ─► envío a recepción ─► se guarda
 ```
 
-El **emisor sale de la empresa del token**: cédula, nombre, ubicación, teléfono y correo vienen de `GET /company`, así que no se mandan. El cliente envía el tipo de comprobante, el receptor, las líneas y los totales.
+El **emisor sale de la empresa del token**: cédula, nombre, ubicación, teléfono y correo vienen de `GET /company`, así que no se mandan. El cliente envía el tipo de comprobante, el receptor, las líneas y los totales. La excepción es la [factura electrónica de compra](#factura-electrónica-de-compra-fec), donde la empresa es el receptor y el cliente manda al proveedor como emisor.
 
 ## Requisitos previos
 
@@ -19,7 +19,7 @@ El **emisor sale de la empresa del token**: cédula, nombre, ubicación, teléfo
 | `TE` | Tiquete electrónico | Opcional |
 | `NC` | Nota de crédito | Opcional. Requiere `informacion_referencia`. |
 | `ND` | Nota de débito | Opcional. Requiere `informacion_referencia`. |
-| `FEC` | Factura electrónica de compra | Obligatorio |
+| `FEC` | Factura electrónica de compra | **La empresa.** El proveedor va como emisor (`emisor_*`). Requiere `informacion_referencia`. Ver [Factura electrónica de compra](#factura-electrónica-de-compra-fec). |
 | `FEE` | Factura electrónica de exportación | Obligatorio |
 | `REP` | Recibo electrónico de pago | Obligatorio. Condición de venta `09` u `11` y referencia con código `17`. |
 | `MR` | Mensaje receptor (05/06/07) | Confirma un comprobante **recibido**. Campos propios: ver [Mensaje receptor](#mensaje-receptor-mr). |
@@ -104,6 +104,76 @@ El código CABYS de este ejemplo es ilustrativo. Use el que le corresponde a su 
   "totalDesgloseImpuesto": "[{\"Codigo\":\"01\",\"CodigoTarifaIVA\":\"08\",\"TotalMontoImpuesto\":1300.00}]",
   "total_impuestos": 1300.00,
   "total_comprobante": 11300.00
+}
+```
+
+## Factura electrónica de compra (`FEC`)
+
+La FEC respalda una compra a alguien que **no está obligado a emitir comprobantes electrónicos**. Por eso los papeles van al revés que en una factura normal (Anexos 4.4, pág. 60: *«debe de ser firmada por el Receptor que es quien la emite y la envía al validador»*):
+
+- **Receptor = la empresa.** Es quien compra, firma y envía. El API la pone sola en `receptor_*`; **no** mande `receptor_*` (responde `422`).
+- **Emisor = el proveedor.** Mándelo en `emisor_*`.
+
+| Campo | Requerido | Nota |
+|---|---|---|
+| `emisor_nombre`, `emisor_tipo_identif`, `emisor_num_identif` | sí | El proveedor. |
+| `emisor_provincia`, `emisor_canton`, `emisor_distrito`, `emisor_otras_senas` | sí, salvo tipo `05` o `06` | Tiene que coincidir con la dirección inscrita del proveedor (rechazo **-37**). Los códigos se rellenan con ceros. |
+| `emisor_otras_senas_extranjero` | opc. | Señas de un proveedor `05` (extranjero no domiciliado). |
+| `emisor_email` | opc. | |
+| `codigo_actividad_receptor` | sí | La actividad de **la empresa**. |
+| `codigo_actividad_emisor` | opc. | La del proveedor, si está inscrito. Vacía no se escribe. |
+| `informacion_referencia` | sí | El papel del proveedor que respalda la compra. Ver abajo. |
+
+**Quién puede ser el proveedor** (págs. 19-20 de los Anexos 4.4):
+
+| `emisor_tipo_identif` | Cuándo | Condiciones |
+|---|---|---|
+| `01`–`04` | Proveedor nacional | Tiene que estar **inscrito** ante Hacienda (rechazo **-37** si no). |
+| `05` Extranjero no domiciliado | Solo servicios o bienes intangibles comprados a un proveedor no domiciliado (nota al pie 17) | Sin ubicación. La referencia tiene que ser `tipoDoc` `16` (pág. 19; si no, `422`). |
+| `06` No contribuyente | Solo bienes usados que vende alguien no inscrito (nota al pie 18) | Sin ubicación. `condicion_venta` `13` «Venta Bienes Usados No Contribuyente» (si no, `422`; Hacienda rechaza con **-502**). La condición `13` existe solo en la FEC (nota al pie 24). |
+
+**La referencia** (notas 9 y 10): el papel del proveedor que respalda la compra, con su número y su fecha. El `tipoDoc` sale de la nota 10; por ejemplo `14` régimen especial, `16` proveedor no domiciliado (obligatorio con un emisor `05`) o `99` otros con `tipoDocOtro`. Los tipos de un comprobante electrónico (`01`–`04` y otros, pág. 58) exigen una clave de 50 caracteres en `numero`. La fecha no puede tener más de 10 años.
+
+La **clave** y el consecutivo son de la empresa, igual que en los demás comprobantes. En el JSON de recepción, `emisor` es el proveedor y `receptor` la empresa, como en el XML.
+
+```json
+{
+  "tipo": "FEC",
+  "environment": "stag",
+  "condicion_venta": "01",
+  "medios_pago": [{"tipoMedioPago": "01", "totalMedioPago": 11300}],
+  "detalles": [{
+    "codigoCABYS": "8313100000100", "cantidad": 1, "unidadMedida": "Sp",
+    "detalle": "Servicio de mantenimiento", "precioUnitario": 10000,
+    "montoTotal": 10000, "subTotal": 10000, "baseImponible": 10000,
+    "impuesto": [{"codigo": "01", "codigoTarifa": "08", "tarifa": 13, "monto": 1300}],
+    "impuestoAsumidoEmisorFabrica": 0, "impuestoNeto": 1300, "montoTotalLinea": 11300
+  }],
+  "total_ventas": 10000,
+  "total_ventas_neta": 10000,
+  "total_comprobante": 11300,
+  "emisor_nombre": "Proveedor Ejemplo",
+  "emisor_tipo_identif": "01",
+  "emisor_num_identif": "111111111",
+  "emisor_provincia": "1",
+  "emisor_canton": "01",
+  "emisor_distrito": "01",
+  "emisor_otras_senas": "Frente al parque central",
+  "codigo_actividad_receptor": "620100",
+  "informacion_referencia": [{
+    "tipoDoc": "99",
+    "tipoDocOtro": "Factura en papel del proveedor",
+    "numero": "000123",
+    "fechaEmision": "2026-10-14T00:00:00-06:00",
+    "codigo": "04",
+    "razon": "Respalda la compra a un no obligado a emitir comprobantes electrónicos"
+  }],
+  "params": {
+    "total_serv_gravados": 10000,
+    "total_gravado": 10000,
+    "total_impuestos": 1300,
+    "totalDesgloseImpuesto": "[{\"Codigo\":\"01\",\"CodigoTarifaIVA\":\"08\",\"TotalMontoImpuesto\":1300}]"
+  }
 }
 ```
 

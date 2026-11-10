@@ -13,6 +13,8 @@ En `POST /api/v1/documents` **no hace falta mandar** estos campos, porque el API
 | `emisor_cod_pais_tel`, `emisor_tel`, `emisor_email` | La empresa. |
 | `cod_moneda`, `tipo_cambio` | `CRC` y el `tipo_cambio` de la empresa. |
 
+En la **FEC** la empresa va como **receptor** (`receptor_*`) y el `emisor_*` es el proveedor, que manda usted: ver [Factura electrónica de compra](Emisión-de-comprobantes#factura-electrónica-de-compra-fec). Ahí el receptor no se puede reemplazar.
+
 Si manda alguno de estos, **el suyo reemplaza el calculado**, salvo `consecutivo` (si lo manda, se usa el suyo) y `clave`, que siempre se calcula (en el `MR` la `clave` es la del comprobante recibido y sí se manda). Eso sirve, por ejemplo, para facturar en dólares con `cod_moneda=USD` y `tipo_cambio`.
 
 En la capa legacy (`w=genXML`) hay que mandar todos.
@@ -28,9 +30,9 @@ En la capa legacy (`w=genXML`) hay que mandar todos.
 | `codigo_actividad_emisor` | **sí** | **sí** | **sí** | **sí** | opc. | **sí** | 
 | `codigo_actividad_receptor` | opc. | — | opc. | opc. | **sí** | — | 
 | `fecha_emision` | **sí** | **sí** | **sí** | **sí** | **sí** | **sí** | 
-| `receptor_nombre` | **sí** | opc. | opc. | opc. | **sí** | opc. | 
-| `receptor_tipo_identif` | **sí** | opc. | opc. | opc. | **sí** | **sí** | 
-| `receptor_num_identif` | **sí** | opc. | opc. | opc. | **sí** | **sí** | 
+| `receptor_nombre` | **sí** | opc. | opc. | opc. | la empresa | opc. |
+| `receptor_tipo_identif` | **sí** | opc. | opc. | opc. | la empresa | **sí** |
+| `receptor_num_identif` | **sí** | opc. | opc. | opc. | la empresa | **sí** |
 | `receptor_nombre_comercial` | opc. | opc. | opc. | opc. | opc. | opc. | 
 | `receptor_provincia` | opc. | opc. | opc. | opc. | opc. | — | 
 | `receptor_canton` | opc. | opc. | opc. | opc. | opc. | — | 
@@ -73,6 +75,8 @@ En la capa legacy (`w=genXML`) hay que mandar todos.
 | `otrosCargos` | opc. | opc. | opc. | opc. | opc. | opc. | 
 | `omitir_receptor` | — | opc. | opc. | opc. | — | — | 
 | `otrosType` | — | opc. | opc. | opc. | opc. | — | 
+| `emisor_nombre`, `emisor_tipo_identif`, `emisor_num_identif` | la empresa | la empresa | la empresa | la empresa | **sí** (el proveedor) | la empresa |
+| `emisor_provincia`, `emisor_canton`, `emisor_distrito`, `emisor_otras_senas` | la empresa | la empresa | la empresa | la empresa | **sí**, salvo tipo `05`/`06` | la empresa |
 | `emisor_otras_senas_extranjero` | — | — | — | — | opc. | — |
 
 ### Qué es cada uno
@@ -80,7 +84,7 @@ En la capa legacy (`w=genXML`) hay que mandar todos.
 | Parámetro | Descripción |
 |---|---|
 | `codigo_actividad_emisor` | Código de actividad económica del emisor, inscrito en Hacienda. Se completa con ceros a la izquierda hasta 6 caracteres. |
-| `codigo_actividad_receptor` | Actividad del receptor. En `FEC` es obligatoria. |
+| `codigo_actividad_receptor` | Actividad del receptor. En `FEC` es obligatoria: es la de la empresa, que ahí es el receptor. |
 | `fecha_emision` | ISO 8601 con zona horaria (`2026-10-15T10:30:00-06:00`). |
 | `receptor_*` | Datos del receptor. `receptor_tipo_identif` usa los mismos códigos numéricos del emisor. La ubicación sale solo si vienen provincia, cantón, distrito y otras señas. |
 | `receptor_otras_senas_extranjero` | Dirección de un receptor extranjero, máx. 300 caracteres. |
